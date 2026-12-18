@@ -1,0 +1,56 @@
+name: Publicar instaladores assinados
+on:
+  push:
+    branches: ['upload/v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: lumos-publication
+  cancel-in-progress: false
+jobs:
+  distribute:
+    if: github.repository == 'danielpietrowsky/lumos-releases' && startsWith(github.ref, 'refs/heads/upload/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verificar e publicar os três instaladores juntos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=${GITHUB_REF_NAME#upload/}
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version=${tag#v}
+          mkdir verified
+          cd verified
+          echo 'lumos ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGc6PP+xrBF+oomMdtr9w0pG02fBBgtJw8/uPU2eFdlR' > signers
+          files=("Lumos-$version-arm64.dmg" "Lumos-$version-Windows-x64.exe" "lumos_${version}_all.deb")
+          for name in "${files[@]}"; do
+            cat "../payload/$name".part* > "$name"
+            cp "../payload/$name.sig" .
+            # File assembled above and read only after cat has exited.
+            # shellcheck disable=SC2094
+            ssh-keygen -Y verify -f signers -I lumos -n "$name" -s "$name.sig" < "$name"
+          done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          export GH_REPO="$GITHUB_REPOSITORY"
+          latest=$(gh api "repos/$GH_REPO/releases" --jq '[.[] | select((.draft or .prerelease) | not)][0].tag_name // "v0.0.0"')
+          [[ "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$tag" ]]
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target main --draft --title "Lumos $version" --notes "Instaladores assinados para macOS Apple Silicon, Windows x64 e Debian/Ubuntu. Confira as instruções no README."
+          fi
+          if [[ $(gh release view "$tag" --json isDraft -q .isDraft) == true ]]; then
+            gh release upload "$tag" "${files[@]}" ./*.sig SHA256SUMS.txt --clobber
+            gh release edit "$tag" --draft=false --latest
+          fi
+          gh release download "$tag" --dir check
+          (cd check && sha256sum -c ../SHA256SUMS.txt)
+          for sig in *.sig; do cmp "$sig" "check/$sig"; done
+          if [[ $(gh api "repos/$GH_REPO/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha) == "$GITHUB_SHA" ]]; then
+            gh api --method DELETE "repos/$GH_REPO/git/refs/heads/$GITHUB_REF_NAME"
+          fi
