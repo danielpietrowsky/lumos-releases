@@ -4,6 +4,18 @@ Terminal SSH para macOS, Windows e Linux.
 
 [Baixe a versão mais recente](https://github.com/danielpietrowsky/lumos-releases/releases/latest)
 
+## Conheça o Lumos
+
+![Duas sessões SSH lado a lado com destaque de status e endereços no tema escuro](imagens/terminal.png)
+
+Compare a saída de dois equipamentos no mesmo workspace. As capturas usam equipamentos fictícios e sessões simuladas.
+
+| [Início](imagens/inicio.png) | [Inventário](imagens/inventario.png) |
+| --- | --- |
+| ![Favoritos, sessões ativas e workspaces salvos](imagens/inicio.png) | ![Equipamentos organizados por grupo e perfil no tema claro](imagens/inventario.png) |
+
+## Instalação
+
 | Plataforma | Instalação |
 | --- | --- |
 | macOS com Apple Silicon | Abra o DMG e arraste Lumos.app para Aplicativos. |
