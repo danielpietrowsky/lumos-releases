@@ -42,7 +42,10 @@ jobs:
           latest=$(gh api "repos/$GH_REPO/releases" --jq '[.[] | select((.draft or .prerelease) | not)][0].tag_name // "v0.0.0"')
           [[ "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$tag" ]]
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --target main --draft --title "Lumos $version" --notes "Instaladores assinados para macOS Apple Silicon, Windows x64 e Debian/Ubuntu. Confira as instruções no README."
+            notes="Instaladores assinados para macOS Apple Silicon, Windows x64 e Debian/Ubuntu. [Como instalar](https://github.com/$GITHUB_REPOSITORY#instalação) · [Ver a galeria](https://github.com/$GITHUB_REPOSITORY#conheça-o-lumos)"
+            notes+=$'\n\n'
+            notes+="![Lumos com duas sessões simuladas lado a lado](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$tag/imagens/terminal.png)"
+            gh release create "$tag" --target main --draft --title "Lumos $version" --notes "$notes"
           fi
           if [[ $(gh release view "$tag" --json isDraft -q .isDraft) == true ]]; then
             gh release upload "$tag" "${files[@]}" ./*.sig SHA256SUMS.txt --clobber
